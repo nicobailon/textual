@@ -58,7 +58,10 @@ extension HighlightedTextFragment {
       tokens = [CodeToken(content: code, type: .plain)]
 
       if let languageHint, let tokenizer = await CodeTokenizer.load() {
-        tokens = await tokenizer.tokenize(code: code, language: languageHint)
+        let highlighted = await tokenizer.tokenize(code: code, language: languageHint)
+        // Tasks for older content wake from the tokenizer's first load in any order: only the current one writes.
+        guard Task.isCancelled == false else { return }
+        tokens = highlighted
       }
     }
 

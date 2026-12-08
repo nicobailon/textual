@@ -69,4 +69,15 @@ struct CodeTokenizerTests {
     #expect(CodeTokenizer.sharedBuiltOnMainThread == false)
     #expect(model.tokens.count > 1)
   }
+
+  @MainActor @Test func cancelledTokenizeLeavesPlainCode() async {
+    let code = AttributedString("let x = 1")
+    let model = HighlightedTextFragment.Model()
+
+    let task = Task { await model.tokenize(content: code[code.startIndex..<code.endIndex], languageHint: "swift") }
+    task.cancel()
+    await task.value
+
+    #expect(model.tokens == [CodeToken(content: "let x = 1", type: .plain)])
+  }
 }
