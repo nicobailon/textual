@@ -59,4 +59,14 @@ struct CodeTokenizerTests {
       ]
     )
   }
+
+  @MainActor @Test func sharedStartsOffTheMainThread() async {
+    let code = AttributedString("let x = 1")
+    let model = HighlightedTextFragment.Model()
+
+    await model.tokenize(content: code[code.startIndex..<code.endIndex], languageHint: "swift")
+
+    #expect(CodeTokenizer.sharedBuiltOnMainThread == false)
+    #expect(model.tokens.count > 1)
+  }
 }

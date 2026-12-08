@@ -57,7 +57,7 @@ extension HighlightedTextFragment {
       let code = String(content.characters[...])
       tokens = [CodeToken(content: code, type: .plain)]
 
-      if let tokenizer = CodeTokenizer.shared, let languageHint {
+      if let languageHint, let tokenizer = await CodeTokenizer.load() {
         tokens = await tokenizer.tokenize(code: code, language: languageHint)
       }
     }

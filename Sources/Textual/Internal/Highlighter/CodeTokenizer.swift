@@ -24,7 +24,21 @@ struct CodeToken: Hashable, Sendable {
     private let context: JSContext
     private let logger = Logger(category: .codeTokenizer)
 
-    static let shared = CodeTokenizer()
+    static let shared: CodeTokenizer? = {
+      #if DEBUG
+        sharedBuiltOnMainThread = Thread.isMainThread
+      #endif
+      return CodeTokenizer()
+    }()
+
+    #if DEBUG
+      nonisolated(unsafe) static var sharedBuiltOnMainThread: Bool?
+    #endif
+
+    // The first touch evaluates Prism's bundle in a new JSContext, tens of milliseconds: never on the main thread.
+    @concurrent static func load() async -> CodeTokenizer? {
+      shared
+    }
 
     init?() {
       guard let context = JSContext() else {
@@ -73,6 +87,10 @@ struct CodeToken: Hashable, Sendable {
     private let logger = Logger(category: .codeTokenizer)
 
     static let shared = CodeTokenizer()
+
+    @concurrent static func load() async -> CodeTokenizer? {
+      shared
+    }
 
     init?() {
       logger.error("JavascriptCore is not available in this platform.")
