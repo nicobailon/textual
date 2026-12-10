@@ -25,6 +25,7 @@ struct TextSelectionInteraction: ViewModifier {
     @Environment(\.textClick) private var textClick
     @Environment(\.textSelectionClears) private var clears
     @Environment(\.textLayoutChange) private var textLayoutChange
+    @Environment(\.textLayoutsWhileHovered) private var whileHovered
     @Environment(TextSelectionCoordinator.self) private var coordinator: TextSelectionCoordinator?
 
     @State private var model = TextSelectionModel()
@@ -56,8 +57,10 @@ struct TextSelectionInteraction: ViewModifier {
           }
           .onHover { isHovering = $0 }
       } else if textSelection.allowsSelection {
+        let isActive = whileHovered == false || isHovering || model.selectedRange != nil
         content
-          .overlayTextLayoutCollection { layoutCollection in
+          .environment(\.publishesTextLayout, isActive)
+          .overlayTextLayoutCollection(isActive: isActive) { layoutCollection in
             Color.clear
               .onChange(of: AnyTextLayoutCollection(layoutCollection), initial: true) {
                 model.setCoordinator(coordinator)
@@ -68,11 +71,12 @@ struct TextSelectionInteraction: ViewModifier {
           .modifier(PlatformTextSelectionInteraction(model: model, isArea: isArea))
           .onGeometryChange(for: CGPoint.self, of: { $0.frame(in: .textContainer).origin }) {
             origin = $0
-            reportLayout()
+            if isActive { reportLayout() }
           }
           .onChange(of: model.selectedRange) {
             reportSelection()
           }
+          .modifier(HoverTracking(isOn: whileHovered, isHovering: $isHovering))
       } else {
         content
       }
@@ -111,7 +115,20 @@ struct TextSelectionInteraction: ViewModifier {
 }
 
 #if TEXTUAL_ENABLE_TEXT_SELECTION
+  // Only where layouts wait for the pointer: everywhere else the view keeps no tracking area.
+  private struct HoverTracking: ViewModifier {
+    let isOn: Bool
+    @Binding var isHovering: Bool
+
+    func body(content: Content) -> some View {
+      if isOn { content.onHover { isHovering = $0 } } else { content }
+    }
+  }
+
   extension EnvironmentValues {
+    @Entry var textLayoutsWhileHovered = false
+    // False hides each text's layout from the readers above it, which would lay it out again on every move.
+    @Entry var publishesTextLayout = true
     @available(tvOS, unavailable)
     @available(watchOS, unavailable)
     @usableFromInline

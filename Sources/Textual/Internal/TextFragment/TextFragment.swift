@@ -27,6 +27,11 @@ import SwiftUI
 
 struct TextFragment<Content: AttributedStringProtocol>: View {
   @Environment(\.textEnvironment) private var textEnvironment
+  #if TEXTUAL_ENABLE_TEXT_SELECTION
+    @Environment(\.publishesTextLayout) private var publishesTextLayout
+  #else
+    private let publishesTextLayout = true
+  #endif
   @State private var textBuilder = Memo<Content, TextBuilder>()
 
   private let content: Content
@@ -36,6 +41,7 @@ struct TextFragment<Content: AttributedStringProtocol>: View {
   }
 
   var body: some View {
+    let attachments = content.attachments()
     // Only a fragment holding text that is still fading in draws through the renderer; the branch flips as marks come
     // and go, and recreates just the Text, which holds no state.
     Group {
@@ -45,12 +51,14 @@ struct TextFragment<Content: AttributedStringProtocol>: View {
         text.customAttribute(TextFragmentAttribute())
       }
     }
+    // An attachment draws at its run's place in the layout, so its text always publishes one.
+    .modifier(TextLayoutHiding(hides: publishesTextLayout == false && attachments.isEmpty))
     .onGeometryChange(for: CGSize?.self, of: \.textContainerSize) { size in
       guard let size, let textBuilder = textBuilder.value else { return }
       textBuilder.sizeChanged(size, environment: textEnvironment)
     }
     .modifier(TextSelectionBackground())
-    .modifier(AttachmentOverlay(attachments: content.attachments()))
+    .modifier(AttachmentOverlay(attachments: attachments))
     .modifier(TextLinkInteraction())
   }
 
@@ -60,6 +68,16 @@ struct TextFragment<Content: AttributedStringProtocol>: View {
 }
 
 struct TextFragmentAttribute: TextAttribute {
+}
+
+// A writer replaces the text's own value without reading it, so SwiftUI never lays the text out for it. Swapping it in
+// recreates only the Text, which holds no state.
+private struct TextLayoutHiding: ViewModifier {
+  let hides: Bool
+
+  func body(content: Content) -> some View {
+    if hides { content.preference(key: Text.LayoutKey.self, value: []) } else { content }
+  }
 }
 
 extension Text.Layout {
