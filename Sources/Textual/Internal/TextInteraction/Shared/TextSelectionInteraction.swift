@@ -57,7 +57,7 @@ struct TextSelectionInteraction: ViewModifier {
           }
           .onHover { isHovering = $0 }
       } else if textSelection.allowsSelection {
-        let isActive = whileHovered == false || isHovering || model.selectedRange != nil
+        let isActive = whileHovered != true || isHovering || model.isFocused || model.selectedRange != nil
         content
           .environment(\.publishesTextLayout, isActive)
           .overlayTextLayoutCollection(isActive: isActive) { layoutCollection in
@@ -76,7 +76,7 @@ struct TextSelectionInteraction: ViewModifier {
           .onChange(of: model.selectedRange) {
             reportSelection()
           }
-          .modifier(HoverTracking(isOn: whileHovered, isHovering: $isHovering))
+          .modifier(HoverTracking(isOn: whileHovered != nil, isHovering: $isHovering))
       } else {
         content
       }
@@ -115,7 +115,8 @@ struct TextSelectionInteraction: ViewModifier {
 }
 
 #if TEXTUAL_ENABLE_TEXT_SELECTION
-  // Only where layouts wait for the pointer: everywhere else the view keeps no tracking area.
+  // Only where layouts can wait for the pointer: everywhere else the view keeps no tracking area. A view that turns the
+  // wait off keeps tracking, so the branch never flips and the text below keeps its state.
   private struct HoverTracking: ViewModifier {
     let isOn: Bool
     @Binding var isHovering: Bool
@@ -126,7 +127,7 @@ struct TextSelectionInteraction: ViewModifier {
   }
 
   extension EnvironmentValues {
-    @Entry var textLayoutsWhileHovered = false
+    @Entry var textLayoutsWhileHovered: Bool?
     // False hides each text's layout from the readers above it, which would lay it out again on every move.
     @Entry var publishesTextLayout = true
     @available(tvOS, unavailable)

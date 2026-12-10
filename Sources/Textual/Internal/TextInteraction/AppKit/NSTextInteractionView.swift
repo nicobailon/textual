@@ -30,6 +30,19 @@
     // An area takes the keyboard only for a selection, so a click it sends on leaves focus where the control under it puts it.
     override var acceptsFirstResponder: Bool { isArea == false || model.selectedRange != nil }
     override var isFlipped: Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+      let became = super.becomeFirstResponder()
+      if became, model.isFocused == false { model.isFocused = true }
+      return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+      let resigned = super.resignFirstResponder()
+      if resigned, model.isFocused { model.isFocused = false }
+      return resigned
+    }
+
     override var mouseDownCanMoveWindow: Bool { false }
 
     private var dragStart: TextPosition?

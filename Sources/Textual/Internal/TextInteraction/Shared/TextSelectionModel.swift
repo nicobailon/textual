@@ -13,6 +13,9 @@
 
   @Observable
   final class TextSelectionModel {
+    // Its view holds the keyboard, so Select All or a selection by keys may come with the pointer elsewhere.
+    var isFocused = false
+
     var selectedRange: TextRange? {
       willSet {
         selectionWillChange?()

@@ -182,11 +182,14 @@ extension TextualNamespace where Base: View {
     #endif
   }
 
-  /// Lets the text inside the view read its layouts for selection only while the pointer is over it or it holds a
-  /// selection; layout reports (``textual/onLayoutChange(_:)``) wait for the same.
+  /// Lets the text inside the view read its layouts for selection only while the pointer is over it, it has the
+  /// keyboard or it holds a selection; layout reports (``textual/onLayoutChange(_:)``) wait for the same.
   ///
   /// SwiftUI lays a text out again each time its layout is read after the text moved, as every scroll moves it, so
   /// text kept built off screen, such as a long reply in an eager stack, pays for each scroll with all of its layouts.
+  ///
+  /// Pass `false` to read them all the time again: unlike leaving the modifier out, switching it keeps the text's views
+  /// and their state.
   @available(tvOS, unavailable)
   @available(watchOS, unavailable)
   public func textLayoutsWhileHovered(_ isOn: Bool = true) -> some View {
