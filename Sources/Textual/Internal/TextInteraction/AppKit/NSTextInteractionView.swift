@@ -45,6 +45,12 @@
 
     override var mouseDownCanMoveWindow: Bool { false }
 
+    // As in Safari, a click into an inactive window opens the link under it; on plain text it only brings the window forward.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+      guard let event else { return false }
+      return model.url(for: convert(event.locationInWindow, from: nil)) != nil
+    }
+
     private var dragStart: TextPosition?
     private var selectionAnchor: TextPosition?
 
