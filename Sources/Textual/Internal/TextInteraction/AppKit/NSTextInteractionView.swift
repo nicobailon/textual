@@ -27,6 +27,11 @@
       }
     }
 
+    // An area reads its texts' layouts only while active; until then the model's are stale or missing.
+    var isActive = true
+    var hover: (@MainActor (Bool) -> Void)?
+    private var isInside = false
+
     // An area takes the keyboard only for a selection, so a click it sends on leaves focus where the control under it puts it.
     override var acceptsFirstResponder: Bool { isArea == false || model.selectedRange != nil }
     override var isFlipped: Bool { true }
@@ -47,7 +52,7 @@
 
     // As in Safari, a click into an inactive window opens the link under it; on plain text it only brings the window forward.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-      guard let event else { return false }
+      guard let event, isActive else { return false }
       return model.url(for: convert(event.locationInWindow, from: nil)) != nil
     }
 
@@ -93,7 +98,7 @@
         guard let event = NSApp.currentEvent, event.type == .leftMouseDown,
           event.modifierFlags.contains(.control) == false
         else { return nil }
-        guard model.isText(at: localPoint) else { return nil }
+        guard isActive, model.isText(at: localPoint) else { return nil }
         return super.hitTest(point)
       } else {
         return super.hitTest(point)
@@ -103,6 +108,7 @@
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
       updateClickAway()
+      updatePointer()
     }
 
     private func watchSelection() {
@@ -152,6 +158,31 @@
           owner: self
         )
       )
+      updatePointer()
+    }
+
+    // AppKit sends no mouseEntered to a tracking area added under a still pointer, so the area asks where it is.
+    private func updatePointer() {
+      guard isArea, let window else { return setInside(false) }
+      setInside(visibleRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
+    }
+
+    private func setInside(_ inside: Bool) {
+      guard inside != isInside else { return }
+      isInside = inside
+      // Tracking areas update during layout, where SwiftUI state can't change.
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.isInside == inside else { return }
+        self.hover?(inside)
+      }
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+      guard isArea else {
+        super.mouseEntered(with: event)
+        return
+      }
+      setInside(true)
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -159,8 +190,9 @@
         super.mouseMoved(with: event)
         return
       }
+      setInside(true)
       let location = convert(event.locationInWindow, from: nil)
-      if exclusionRects.contains(where: { $0.contains(location) }) == false, model.isText(at: location) {
+      if isActive, exclusionRects.contains(where: { $0.contains(location) }) == false, model.isText(at: location) {
         (model.url(for: location) != nil ? NSCursor.pointingHand : NSCursor.iBeam).set()
         showsTextCursor = true
       } else if showsTextCursor {
@@ -174,6 +206,7 @@
         super.mouseExited(with: event)
         return
       }
+      setInside(false)
       if showsTextCursor {
         NSCursor.arrow.set()
         showsTextCursor = false

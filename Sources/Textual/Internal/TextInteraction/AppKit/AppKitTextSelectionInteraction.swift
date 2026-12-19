@@ -12,7 +12,7 @@
   //
   // In a selection area the texts are plain `Text` views among controls, so the area draws their highlight
   // itself, and the overlay takes only presses that start on text: hover, scrolling, right clicks and
-  // presses anywhere else reach the views below it.
+  // presses anywhere else reach the views below it. The overlay also says when the pointer is over the area.
 
   typealias PlatformTextSelectionInteraction = AppKitTextSelectionInteraction
 
@@ -22,12 +22,17 @@
     private let model: TextSelectionModel
     private let isArea: Bool
     private let isActive: Bool
+    private let isHovering: Binding<Bool>?
     private let click: (@MainActor (CGPoint) -> Bool)?
 
-    init(model: TextSelectionModel, isArea: Bool = false, isActive: Bool = true, click: (@MainActor (CGPoint) -> Bool)? = nil) {
+    init(
+      model: TextSelectionModel, isArea: Bool = false, isActive: Bool = true, isHovering: Binding<Bool>? = nil,
+      click: (@MainActor (CGPoint) -> Bool)? = nil
+    ) {
       self.model = model
       self.isArea = isArea
       self.isActive = isActive
+      self.isHovering = isHovering
       self.click = click
     }
 
@@ -39,9 +44,9 @@
             AreaSelectionHighlight(model: model)
           }
           .overlayPreferenceValue(OverflowFrameKey.self) { frames in
-            if isActive {
-              AppKitTextInteractionOverlay(model: model, overflowFrames: frames, isArea: true, click: click)
-            }
+            AppKitTextInteractionOverlay(
+              model: model, overflowFrames: frames, isArea: true, isActive: isActive, hover: { isHovering?.wrappedValue = $0 },
+              click: click)
           }
       } else {
         content

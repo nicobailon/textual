@@ -14,12 +14,19 @@
     private let model: TextSelectionModel
     private let overflowFrames: [CGRect]
     private let isArea: Bool
+    private let isActive: Bool
+    private let hover: (@MainActor (Bool) -> Void)?
     private let click: (@MainActor (CGPoint) -> Bool)?
 
-    init(model: TextSelectionModel, overflowFrames: [CGRect], isArea: Bool = false, click: (@MainActor (CGPoint) -> Bool)? = nil) {
+    init(
+      model: TextSelectionModel, overflowFrames: [CGRect], isArea: Bool = false, isActive: Bool = true,
+      hover: (@MainActor (Bool) -> Void)? = nil, click: (@MainActor (CGPoint) -> Bool)? = nil
+    ) {
       self.model = model
       self.overflowFrames = overflowFrames
       self.isArea = isArea
+      self.isActive = isActive
+      self.hover = hover
       self.click = click
     }
 
@@ -30,6 +37,8 @@
         openURL: context.environment.openURL
       )
       view.isArea = isArea
+      view.isActive = isActive
+      view.hover = hover
       view.textClick = click
       return view
     }
@@ -39,6 +48,8 @@
       nsView.exclusionRects = overflowFrames
       nsView.openURL = context.environment.openURL
       nsView.isArea = isArea
+      nsView.isActive = isActive
+      nsView.hover = hover
       nsView.textClick = click
     }
   }
