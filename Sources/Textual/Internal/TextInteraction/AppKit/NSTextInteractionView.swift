@@ -58,6 +58,8 @@
     }
 
     private var dragStart: TextPosition?
+    // Text that reads its layouts only while hovered may get its first press before them; the drag finds its start then.
+    private var dragFrom: CGPoint?
     private var selectionAnchor: TextPosition?
 
     // In an area, a press on text that never moves is a click, reported on release to whoever acts on it; it answers
@@ -230,6 +232,7 @@
       }
       let location = convert(event.locationInWindow, from: nil)
       pressedAt = nil
+      dragFrom = nil
       isDragging = false
       ownsPress = isArea
 
@@ -241,11 +244,13 @@
           resetSelection()
           if isArea { pressedAt = event }
         }
+        dragFrom = location
         dragStart = model.closestPosition(to: location)
       // In an area a second or third press may be a second click on a control, so it waits for the release.
       case 2 where isArea, 3 where isArea:
         resetSelection()
         pressedAt = event
+        dragFrom = location
         dragStart = model.closestPosition(to: location)
       case 2:
         selectWordOrBlock(at: location, clickCount: 2)
@@ -262,6 +267,9 @@
     }
 
     override func mouseDragged(with event: NSEvent) {
+      if dragStart == nil, let dragFrom {
+        dragStart = model.closestPosition(to: dragFrom)
+      }
       guard let dragStart else {
         return
       }
@@ -286,6 +294,7 @@
 
     override func mouseUp(with event: NSEvent) {
       dragStart = nil
+      dragFrom = nil
       if let pressedAt, isDragging == false {
         let location = convert(pressedAt.locationInWindow, from: nil)
         if textClick?(location) != true, pressedAt.clickCount > 1 {
