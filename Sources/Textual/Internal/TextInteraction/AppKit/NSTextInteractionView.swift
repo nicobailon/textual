@@ -111,6 +111,11 @@
       updatePointer()
     }
 
+    override func setFrameSize(_ newSize: NSSize) {
+      super.setFrameSize(newSize)
+      updatePointer()
+    }
+
     private func watchSelection() {
       guard isArea else { return }
       model.selectionDidChange = { [weak self] in
