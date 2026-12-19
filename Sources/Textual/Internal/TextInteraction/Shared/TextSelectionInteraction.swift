@@ -38,7 +38,6 @@ struct TextSelectionInteraction: ViewModifier {
       if isArea {
         // An area tracks its texts only while the pointer is over it or it holds a selection: a press needs the
         // pointer there, and a card scrolling past does no selection work. Its origin is its own space's, always zero.
-        // The platform view reports the pointer, since an area that appears under a still one gets no hover.
         let isActive = isHovering || model.selectedRange != nil
         content
           .overlayTextLayoutCollection(includesAllText: true, isActive: isActive) { layoutCollection in
@@ -56,6 +55,7 @@ struct TextSelectionInteraction: ViewModifier {
           .onChange(of: clears) {
             model.selectedRange = nil
           }
+          .onHover { isHovering = $0 }
       } else if textSelection.allowsSelection {
         let isActive = whileHovered != true || isHovering || model.isFocused || model.selectedRange != nil
         content

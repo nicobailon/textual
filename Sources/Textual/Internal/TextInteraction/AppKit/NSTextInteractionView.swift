@@ -30,7 +30,8 @@
     // An area reads its texts' layouts only while active; until then the model's are stale or missing.
     var isActive = true
     var hover: (@MainActor (Bool) -> Void)?
-    private var isInside = false
+    private var checkedAt: CGPoint?
+    private var isProbing = false
 
     // An area takes the keyboard only for a selection, so a click it sends on leaves focus where the control under it puts it.
     override var acceptsFirstResponder: Bool { isArea == false || model.selectedRange != nil }
@@ -94,6 +95,8 @@
 
       if isExcluded {
         return nil
+      } else if isProbing {
+        return super.hitTest(point)
       } else if isArea {
         guard let event = NSApp.currentEvent, event.type == .leftMouseDown,
           event.modifierFlags.contains(.control) == false
@@ -108,12 +111,36 @@
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
       updateClickAway()
-      updatePointer()
+      checkPointer()
     }
 
     override func setFrameSize(_ newSize: NSSize) {
       super.setFrameSize(newSize)
-      updatePointer()
+      checkPointer()
+    }
+
+    // SwiftUI's hover waits for the pointer to move, so an area that appears or grows under a still pointer turns
+    // itself on, once per pointer position, when a press there would reach it rather than a view drawn on top.
+    private func checkPointer() {
+      guard isArea, isActive == false, let window else { return }
+      let location = window.mouseLocationOutsideOfEventStream
+      guard location != checkedAt, visibleRect.contains(convert(location, from: nil)), takesPress(at: location) else { return }
+      checkedAt = location
+      report(hovering: true)
+    }
+
+    private func takesPress(at location: CGPoint) -> Bool {
+      guard let content = window?.contentView else { return false }
+      isProbing = true
+      defer { isProbing = false }
+      return content.hitTest(content.superview?.convert(location, from: nil) ?? location) === self
+    }
+
+    // Layout calls this, where SwiftUI state can't change.
+    private func report(hovering: Bool) {
+      DispatchQueue.main.async { [weak self] in
+        self?.hover?(hovering)
+      }
     }
 
     private func watchSelection() {
@@ -163,31 +190,6 @@
           owner: self
         )
       )
-      updatePointer()
-    }
-
-    // AppKit sends no mouseEntered to a tracking area added under a still pointer, so the area asks where it is.
-    private func updatePointer() {
-      guard isArea, let window else { return setInside(false) }
-      setInside(visibleRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
-    }
-
-    private func setInside(_ inside: Bool) {
-      guard inside != isInside else { return }
-      isInside = inside
-      // Tracking areas update during layout, where SwiftUI state can't change.
-      DispatchQueue.main.async { [weak self] in
-        guard let self, self.isInside == inside else { return }
-        self.hover?(inside)
-      }
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-      guard isArea else {
-        super.mouseEntered(with: event)
-        return
-      }
-      setInside(true)
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -195,7 +197,11 @@
         super.mouseMoved(with: event)
         return
       }
-      setInside(true)
+      // SwiftUI's hover never saw a pointer this view turned itself on for, so it can't turn it off over a view on top.
+      if isActive, model.selectedRange == nil, takesPress(at: event.locationInWindow) == false {
+        report(hovering: false)
+        return
+      }
       let location = convert(event.locationInWindow, from: nil)
       if isActive, exclusionRects.contains(where: { $0.contains(location) }) == false, model.isText(at: location) {
         (model.url(for: location) != nil ? NSCursor.pointingHand : NSCursor.iBeam).set()
@@ -211,7 +217,7 @@
         super.mouseExited(with: event)
         return
       }
-      setInside(false)
+      report(hovering: false)
       if showsTextCursor {
         NSCursor.arrow.set()
         showsTextCursor = false
@@ -529,3 +535,4 @@
     }
   }
 #endif
+
