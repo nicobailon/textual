@@ -32,6 +32,7 @@
     var hover: (@MainActor (Bool) -> Void)?
     private var checkedAt: CGPoint?
     private var isProbing = false
+    private var turnedOn = false
 
     // An area takes the keyboard only for a selection, so a click it sends on leaves focus where the control under it puts it.
     override var acceptsFirstResponder: Bool { isArea == false || model.selectedRange != nil }
@@ -95,10 +96,10 @@
         $0.contains(localPoint)
       }
 
-      if isExcluded {
-        return nil
-      } else if isProbing {
+      if isProbing {
         return super.hitTest(point)
+      } else if isExcluded {
+        return nil
       } else if isArea {
         guard let event = NSApp.currentEvent, event.type == .leftMouseDown,
           event.modifierFlags.contains(.control) == false
@@ -126,8 +127,10 @@
     private func checkPointer() {
       guard isArea, isActive == false, let window else { return }
       let location = window.mouseLocationOutsideOfEventStream
-      guard location != checkedAt, visibleRect.contains(convert(location, from: nil)), takesPress(at: location) else { return }
+      guard location != checkedAt, visibleRect.contains(convert(location, from: nil)) else { return }
       checkedAt = location
+      guard takesPress(at: location) else { return }
+      turnedOn = true
       report(hovering: true)
     }
 
@@ -199,10 +202,14 @@
         super.mouseMoved(with: event)
         return
       }
-      // SwiftUI's hover never saw a pointer this view turned itself on for, so it can't turn it off over a view on top.
-      if isActive, model.selectedRange == nil, takesPress(at: event.locationInWindow) == false {
-        report(hovering: false)
-        return
+      // SwiftUI's hover never saw a pointer this view turned itself on for, so it can't turn it off over a view on top;
+      // once the pointer moves over the area, SwiftUI's hover has it.
+      if turnedOn {
+        turnedOn = false
+        if model.selectedRange == nil, takesPress(at: event.locationInWindow) == false {
+          report(hovering: false)
+          return
+        }
       }
       let location = convert(event.locationInWindow, from: nil)
       if isActive, exclusionRects.contains(where: { $0.contains(location) }) == false, model.isText(at: location) {
@@ -219,6 +226,7 @@
         super.mouseExited(with: event)
         return
       }
+      turnedOn = false
       report(hovering: false)
       if showsTextCursor {
         NSCursor.arrow.set()
